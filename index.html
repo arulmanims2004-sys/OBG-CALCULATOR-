@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123b35">
+<meta name="description" content="Offline LMP, EDD, POG and BMI calculator">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>OB & BMI Calculator</title>
+<style>
+:root{--ink:#17332f;--muted:#63736f;--green:#176b5b;--pale:#eaf4f0;--line:#dce7e2;--bg:#f5f8f6;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#123b35;color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+header small{opacity:.8;letter-spacing:.08em;text-transform:uppercase;font-size:11px;font-weight:700}
+h1{font-size:24px;margin:6px 0 4px}header p{margin:0;color:#d3e4de;font-size:13px}
+main{max-width:620px;margin:0 auto;padding:16px 14px 36px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+.tab{border:1px solid var(--line);background:white;color:var(--ink);padding:12px;border-radius:12px;font-weight:700}
+.tab.active{background:var(--green);color:white;border-color:var(--green)}
+.panel{display:none}.panel.active{display:block}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:13px;box-shadow:0 3px 14px #183b3210}
+h2{font-size:17px;margin:0 0 5px}.sub{font-size:12px;color:var(--muted);margin:0 0 16px}
+label{display:block;font-size:13px;font-weight:650;margin:13px 0 6px}
+input{width:100%;padding:13px;border:1px solid #cbd9d3;border-radius:11px;background:#fff;color:var(--ink);font:inherit;min-height:48px}
+input:focus{outline:2px solid #8bc5b4;border-color:var(--green)}
+button.action{width:100%;border:0;background:var(--green);color:white;border-radius:12px;padding:14px;font:700 15px inherit;margin-top:15px}
+.result{background:var(--pale);border-radius:13px;padding:14px;margin-top:14px;display:none}
+.result.show{display:block}.big{font-size:27px;font-weight:800;letter-spacing:-.03em}.muted{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.metric{background:white;border:1px solid #d7e8e0;border-radius:11px;padding:10px}.metric strong{display:block;font-size:16px}
+.note{font-size:12px;line-height:1.5;color:var(--muted);margin:12px 2px 0}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+@media(min-width:520px){main{padding-top:20px}.tabs{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<header>
+ <small>Quick clinical tool</small>
+ <h1>OB & BMI Calculator</h1>
+ <p>LMP · EDD · Period of gestation · BMI</p>
+</header>
+<main>
+ <div class="tabs" role="tablist">
+  <button class="tab active" data-tab="ob" role="tab">LMP / EDD / POG</button>
+  <button class="tab" data-tab="bmi" role="tab">BMI</button>
+ </div>
+ <section class="panel active" id="ob">
+  <div class="card">
+   <h2>Pregnancy dating</h2>
+   <p class="sub">Enter the first day of the last menstrual period.</p>
+   <label for="lmp">Last menstrual period (LMP)</label>
+   <input id="lmp" type="date">
+   <label for="cycle">Usual menstrual cycle length (days)</label>
+   <input id="cycle" type="number" min="20" max="45" value="28" inputmode="numeric">
+   <label for="asof">Calculate POG as of</label>
+   <input id="asof" type="date">
+   <button class="action" id="calculateOb">Calculate</button>
+   <div class="result" id="obResult" aria-live="polite"></div>
+   <p class="note">EDD uses LMP dating adjusted for cycle length (Naegele's method). Assumes a reliable LMP and regular cycles. Confirm dating with the earliest appropriate ultrasound, especially if dates are uncertain or cycles are irregular.</p>
+  </div>
+ </section>
+ <section class="panel" id="bmi">
+  <div class="card">
+   <h2>Body mass index</h2>
+   <p class="sub">Enter height and weight for BMI calculation.</p>
+   <label for="height">Height (cm)</label>
+   <input id="height" type="number" min="50" max="250" step="0.1" placeholder="e.g. 165" inputmode="decimal">
+   <label for="weight">Weight (kg)</label>
+   <input id="weight" type="number" min="2" max="500" step="0.1" placeholder="e.g. 60" inputmode="decimal">
+   <button class="action" id="calculateBmi">Calculate BMI</button>
+   <div class="result" id="bmiResult" aria-live="polite"></div>
+   <p class="note">Adult WHO BMI categories: underweight &lt;18.5; normal 18.5–24.9; overweight 25.0–29.9; obesity ≥30. BMI is a screening measure, not a diagnosis. Pregnancy weight assessment needs pregnancy-specific interpretation.</p>
+  </div>
+ </section>
+ <footer>For clinical reference. Verify dates and clinical decisions independently.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function localISO(d=new Date()){const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10)}
+$('asof').value=localISO();
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b===btn));
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===btn.dataset.tab));
+}));
+function parseDate(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))}
+function addDays(d,n){const x=new Date(d);x.setUTCDate(x.getUTCDate()+n);return x}
+function fmt(d){return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'})}
+$('calculateOb').addEventListener('click',()=>{
+ const lmp=parseDate($('lmp').value), asof=parseDate($('asof').value), cycle=Number($('cycle').value);
+ const out=$('obResult');out.classList.add('show');
+ if(!lmp||!asof||!Number.isFinite(cycle)||cycle<20||cycle>45){out.innerHTML='<strong>Check your entries.</strong><div class="muted">Enter valid dates and a cycle length from 20 to 45 days.</div>';return}
+ const days=Math.floor((asof-lmp)/86400000);
+ if(days<0){out.innerHTML='<strong>As-of date is before LMP.</strong>';return}
+ const edd=addDays(lmp,280+(cycle-28));
+ const weeks=Math.floor(days/7), rem=days%7;
+ const trimester=weeks<14?'First trimester':weeks<28?'Second trimester':'Third trimester';
+ const remaining=Math.ceil((edd-asof)/86400000);
+ out.innerHTML=`<div class="muted">Period of gestation (POG)</div><div class="big">${weeks} weeks ${rem} days</div><div class="grid"><div class="metric"><span class="muted">Estimated delivery date</span><strong>${fmt(edd)}</strong></div><div class="metric"><span class="muted">Trimester</span><strong>${trimester}</strong></div><div class="metric"><span class="muted">Gestational age in days</span><strong>${days} days</strong></div><div class="metric"><span class="muted">EDD countdown</span><strong>${remaining>=0?remaining+' days remaining':Math.abs(remaining)+' days past EDD'}</strong></div></div>`;
+});
+$('calculateBmi').addEventListener('click',()=>{
+ const h=Number($('height').value),w=Number($('weight').value),out=$('bmiResult');out.classList.add('show');
+ if(!Number.isFinite(h)||!Number.isFinite(w)||h<50||h>250||w<2||w>500){out.innerHTML='<strong>Check your entries.</strong><div class="muted">Enter height 50–250 cm and weight 2–500 kg.</div>';return}
+ const bmi=w/((h/100)**2);
+ let category=bmi<18.5?'Underweight':bmi<25?'Normal range':bmi<30?'Overweight':'Obesity';
+ out.innerHTML=`<div class="muted">Body mass index</div><div class="big">${bmi.toFixed(1)} kg/m²</div><div class="grid"><div class="metric"><span class="muted">WHO adult category</span><strong>${category}</strong></div><div class="metric"><span class="muted">Height / weight</span><strong>${h} cm / ${w} kg</strong></div></div>`;
+});
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
